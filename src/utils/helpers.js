@@ -96,8 +96,20 @@ export function isValidDateStr(str) {
 
 /** SHA-256 哈希密码，返回 hex 字符串 */
 export async function hashPassword(password) {
-    const encoder = new TextEncoder()
-    const data = encoder.encode(password + '_note_phone_salt')
-    const hash = await crypto.subtle.digest('SHA-256', data)
-    return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('')
+    const salted = password + '_note_phone_salt'
+    if (crypto.subtle && crypto.subtle.digest) {
+        const encoder = new TextEncoder()
+        const data = encoder.encode(salted)
+        const hash = await crypto.subtle.digest('SHA-256', data)
+        return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('')
+    }
+    // fallback: 简单哈希（crypto.subtle 不可用时）
+    console.warn('crypto.subtle 不可用，使用 fallback 哈希')
+    let hash = 0
+    for (let i = 0; i < salted.length; i++) {
+        const chr = salted.charCodeAt(i)
+        hash = ((hash << 5) - hash) + chr
+        hash |= 0
+    }
+    return 'fallback_' + Math.abs(hash).toString(16).padStart(8, '0')
 }

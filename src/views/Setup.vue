@@ -22,7 +22,7 @@
 <script setup>
 import {ref} from 'vue'
 import {useRouter} from 'vue-router'
-import {showToast} from 'vant'
+import {showDialog, showToast} from 'vant'
 import {registerUser} from '@/db/users'
 import {switchToUserDatabase} from '@/db/database'
 import {setUserInfo} from '@/utils/storage'
@@ -34,28 +34,34 @@ const password = ref('')
 const password2 = ref('')
 const loading = ref(false)
 
+function alert(msg) {
+  return showDialog({title: '提示', message: msg, confirmButtonText: '知道了'}).catch(() => {
+  })
+}
+
 async function handleRegister() {
   if (!/^1[3-9]\d{9}$/.test(phone.value)) {
-    showToast('请输入正确的手机号');
+    await alert('请输入正确的手机号');
     return
   }
   if (!nickname.value.trim()) {
-    showToast('请输入昵称');
+    await alert('请输入昵称');
     return
   }
   if (password.value.length < 6) {
-    showToast('密码至少6位');
+    await alert('密码至少6位');
     return
   }
   if (password.value !== password2.value) {
-    showToast('两次密码不一致');
+    await alert('两次密码不一致');
     return
   }
   loading.value = true
   try {
     const result = await registerUser(phone.value, nickname.value.trim(), password.value)
     if (result.error) {
-      showToast(result.error);
+      await alert(result.error);
+      loading.value = false
       return
     }
     await switchToUserDatabase(result.id)
@@ -63,7 +69,8 @@ async function handleRegister() {
     showToast('注册成功')
     router.replace('/')
   } catch (e) {
-    showToast('注册失败')
+    console.error('注册异常:', e)
+    await alert('注册失败：' + (e.message || '未知错误'))
   } finally {
     loading.value = false
   }

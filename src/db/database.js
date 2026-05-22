@@ -114,7 +114,16 @@ function fromBase64(b64) {
 }
 
 async function getSQL() {
-    if (!SQL) SQL = await initSqlJs({locateFile: () => wasmUrl})
+    if (!SQL) {
+        console.log('getSQL: 正在加载 sql.js WASM...')
+        try {
+            SQL = await initSqlJs({locateFile: () => wasmUrl})
+            console.log('getSQL: WASM 加载成功')
+        } catch (e) {
+            console.error('getSQL: WASM 加载失败:', e)
+            throw e
+        }
+    }
     return SQL
 }
 
@@ -163,7 +172,10 @@ function loadDbFromStorage(key, sqlModule) {
 // ============ 导出接口 ============
 
 export function getDb() {
-    if (!db) throw new Error('数据库未初始化')
+    if (!db) {
+        console.error('getDb: 数据库未初始化, currentStorageKey:', currentStorageKey)
+        throw new Error('数据库未初始化')
+    }
     return db
 }
 
@@ -172,10 +184,18 @@ export function getDb() {
  * 用户登录后调用 switchToUserDatabase 切换到个人数据库
  */
 export async function initDatabase() {
-    const sqlModule = await getSQL()
-    db = loadDbFromStorage(AUTH_DB_KEY, sqlModule)
-    currentStorageKey = AUTH_DB_KEY
-    return db
+    console.log('initDatabase: 开始初始化...')
+    try {
+        const sqlModule = await getSQL()
+        console.log('initDatabase: SQL 模块已加载')
+        db = loadDbFromStorage(AUTH_DB_KEY, sqlModule)
+        currentStorageKey = AUTH_DB_KEY
+        console.log('initDatabase: 数据库初始化完成, db=', db ? 'OK' : 'NULL')
+        return db
+    } catch (e) {
+        console.error('initDatabase: 初始化失败:', e)
+        throw e
+    }
 }
 
 /**
@@ -215,9 +235,11 @@ export function clearUserDatabase() {
 export function persist() {
     if (!db || !currentStorageKey) return
     try {
-        localStorage.setItem(currentStorageKey, toBase64(db.export()))
+        const data = db.export()
+        const b64 = toBase64(data)
+        localStorage.setItem(currentStorageKey, b64)
     } catch (e) {
-        console.warn('持久化失败', e)
+        console.error('持久化失败:', e.message, 'key:', currentStorageKey)
     }
 }
 

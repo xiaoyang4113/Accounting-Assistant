@@ -1,4 +1,4 @@
-import {queryOne, run} from './database'
+import {initDatabase, queryOne, run} from './database'
 import {hashPassword} from '@/utils/helpers'
 
 export function getUser() {
@@ -30,25 +30,53 @@ export function updateUser(id, fields) {
 
 /** 注册：创建用户并设置密码 */
 export async function registerUser(phone, nickname, password) {
-    const existing = queryOne('SELECT * FROM user_cache WHERE phone=?', [phone])
-    if (existing) return {error: '该手机号已注册'}
+    try {
+        const existing = queryOne('SELECT * FROM user_cache WHERE phone=?', [phone])
+        if (existing) return {error: '该手机号已注册'}
+    } catch (e) {
+        console.error('注册 - 查询失败，尝试重新初始化数据库:', e)
+        await initDatabase()
+    }
     const hash = await hashPassword(password)
+    console.log('注册 - 密码哈希:', hash)
     run('INSERT INTO user_cache (phone, nickname, avatar, password_hash) VALUES (?,?,?,?)',
         [phone, nickname || '', '', hash])
-    return queryOne('SELECT * FROM user_cache WHERE phone=?', [phone])
+    const user = queryOne('SELECT * FROM user_cache WHERE phone=?', [phone])
+    console.log('注册 - 查询结果:', user)
+    if (!user) {
+        console.error('注册 - INSERT 后查询用户为空，数据库可能未正确持久化')
+        return {error: '注册失败，请重试'}
+    }
+    return user
 }
 
 /** 登录：验证手机号和密码 */
 export async function loginUser(phone, password) {
-    const user = queryOne('SELECT * FROM user_cache WHERE phone=?', [phone])
+    console.log('loginUser 开始, phone:', phone)
+    let user
+    try {
+        user = queryOne('SELECT * FROM user_cache WHERE phone=?', [phone])
+    } catch (e) {
+        console.error('loginUser 查询失败，尝试重新初始化数据库:', e)
+        await initDatabase()
+        user = queryOne('SELECT * FROM user_cache WHERE phone=?', [phone])
+    }
+    console.log('loginUser 查询用户:', user)
     if (!user) return {error: '手机号或密码错误'}
     if (!user.passwordHash) {
-        // 旧用户没有密码，需要先设置密码
+        console.log('loginUser 用户无密码，需要设置')
         return {error: '请先设置密码', needSetPassword: true, user}
     }
-    const hash = await hashPassword(password)
-    if (hash !== user.passwordHash) return {error: '手机号或密码错误'}
-    return user
+    try {
+        const hash = await hashPassword(password)
+        console.log('loginUser 输入密码哈希:', hash)
+        console.log('loginUser 存储密码哈希:', user.passwordHash)
+        if (hash !== user.passwordHash) return {error: '手机号或密码错误'}
+        return user
+    } catch (e) {
+        console.error('loginUser 哈希密码异常:', e)
+        return {error: '密码验证失败：' + e.message}
+    }
 }
 
 /** 为旧用户设置密码（从登录页跳转） */

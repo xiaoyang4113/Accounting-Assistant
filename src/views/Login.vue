@@ -54,13 +54,18 @@ const pendingUserId = ref(null)
 const newPassword = ref('')
 const newPassword2 = ref('')
 
+function alert(msg) {
+  return showDialog({title: '提示', message: msg, confirmButtonText: '知道了'}).catch(() => {
+  })
+}
+
 async function handleLogin() {
   if (!/^1[3-9]\d{9}$/.test(phone.value)) {
-    showToast('请输入正确的手机号');
+    await alert('请输入正确的手机号');
     return
   }
   if (!password.value) {
-    showToast('请输入密码');
+    await alert('请输入密码');
     return
   }
   loading.value = true
@@ -73,8 +78,7 @@ async function handleLogin() {
       return
     }
     if (result.error) {
-      await showDialog({title: '登录失败', message: result.error, confirmButtonText: '知道了'}).catch(() => {
-      })
+      await alert(result.error)
       loading.value = false
       return
     }
@@ -84,8 +88,8 @@ async function handleLogin() {
     router.replace('/')
   } catch (e) {
     console.error('登录异常:', e)
-    await showDialog({title: '登录失败', message: '发生未知错误', confirmButtonText: '知道了'}).catch(() => {
-    })
+    const detail = e.message || e.toString() || JSON.stringify(e)
+    await alert('登录异常：' + detail)
   } finally {
     loading.value = false
   }

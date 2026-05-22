@@ -29,6 +29,8 @@
 | 本地数据库    | sql.js (SQLite WASM)                           | ^1.10.3         |
 | Excel 导出 | SheetJS (xlsx)                                 | ^0.18.5         |
 | 原生壳      | Capacitor 6 (Android)                          | ^6.0.0          |
+| 原生文件系统   | @capacitor/filesystem                          | ^6.0.0          |
+| 原生分享     | @capacitor/share                               | ^6.0.0          |
 | 自动导入     | unplugin-auto-import + unplugin-vue-components | --              |
 | 开发语言     | JavaScript                                     | --              |
 

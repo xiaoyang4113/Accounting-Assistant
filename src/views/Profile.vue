@@ -19,7 +19,7 @@
         <van-cell is-link title="备份数据" @click="handleBackup">
           <template #label><span style="font-size:12px;">导出数据库文件</span></template>
         </van-cell>
-        <van-cell is-link title="恢复数据" @click="triggerImport">
+        <van-cell is-link title="恢复数据" @click="triggerImport()">
           <template #label><span style="font-size:12px;">从备份文件恢复（覆盖当前数据）</span></template>
         </van-cell>
         <input ref="fileInput" accept=".sqlite,.db" style="display:none;" type="file" @change="handleImport"/>
@@ -58,6 +58,9 @@ import {showDialog, showToast} from 'vant'
 import {clearUser, getUserInfo, setUserInfo} from '@/utils/storage'
 import {updateUser} from '@/db/users'
 import {clearUserDatabase, exportDatabase, importDatabase} from '@/db/database'
+import {Capacitor} from '@capacitor/core'
+import {Directory, Filesystem} from '@capacitor/filesystem'
+import {Share} from '@capacitor/share'
 
 const router = useRouter()
 const activeTab = ref(3)
@@ -66,6 +69,8 @@ const showNicknameEdit = ref(false)
 const newNickname = ref('')
 const savingNickname = ref(false)
 const fileInput = ref(null)
+
+const isNative = Capacitor.isNativePlatform()
 
 function fetchUserInfo() {
   const user = getUserInfo()
@@ -93,22 +98,56 @@ async function saveNickname() {
   }
 }
 
-function handleBackup() {
+async function handleBackup() {
   try {
     const blob = exportDatabase()
     const now = new Date()
     const ts = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `记账助手备份_${ts}.sqlite`
-    a.click()
-    URL.revokeObjectURL(url)
-    showToast('备份成功')
+    const fileName = `记账助手备份_${ts}.sqlite`
+
+    if (isNative) {
+      // Android: 写入缓存目录，然后弹出系统分享面板让用户选择保存位置
+      const base64 = await blobToBase64(blob)
+      const result = await Filesystem.writeFile({
+        path: fileName,
+        data: base64,
+        directory: Directory.Cache,
+      })
+      await Share.share({
+        title: '备份数据',
+        text: '记账助手数据库备份',
+        url: result.uri,
+        dialogTitle: '保存备份文件',
+      })
+      showToast('备份完成')
+    } else {
+      // Web: 使用 a 标签下载
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      a.click()
+      URL.revokeObjectURL(url)
+      showToast('备份成功')
+    }
   } catch (e) {
     console.error('备份失败', e)
-    showToast('备份失败')
+    showToast('备份失败：' + (e.message || '未知错误'))
   }
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const dataUrl = reader.result
+      // 去掉 data:xxx;base64, 前缀
+      const base64 = dataUrl.split(',')[1]
+      resolve(base64)
+    }
+    reader.onerror = reject
+    reader.readAsDataURL(blob)
+  })
 }
 
 function triggerImport() {
@@ -135,6 +174,7 @@ async function handleImport(e) {
     showToast('恢复失败：' + (err.message || '文件格式不正确'))
   }
 }
+
 
 function handleLogout() {
   clearUserDatabase()
