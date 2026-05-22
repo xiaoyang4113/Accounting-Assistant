@@ -1,0 +1,8 @@
+{
+  "appId": "com.notephone.app",
+  "appName": "记账助手",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  }
+}
